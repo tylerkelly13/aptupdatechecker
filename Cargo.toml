@@ -10,13 +10,13 @@ repository = "https://github.com/tyler/aptupdatechecker"
 [dependencies]
 notify-rust = "4.17.0"
 regex = "1.12.2"
-rust-apt = "0.11.2"
+rust-apt = "0.12.0"
 
 [dev-dependencies]
 filetime = "0.2"
 proptest = "1.6"
 tempfile = "3.24"
-cargo-tarpaulin = "0.37.0"
+cargo-tarpaulin = "0.38.0"
 cargo-deb = "3.6.3"
 libc = "0.2.186"
 
