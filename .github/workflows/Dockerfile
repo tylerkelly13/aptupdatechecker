@@ -3,13 +3,8 @@
 # tracks. Only the extracted versions reach the final stage, so a Cargo.lock
 # change that leaves them alone keeps the cached tool-install layer.
 FROM rust:slim AS tool-versions
-COPY Cargo.lock /tmp/Cargo.lock
-RUN for crate in cargo-tarpaulin cargo-deb; do \
-        version=$(awk -v name="name = \"$crate\"" \
-            '$0 == name { getline; gsub(/version = |"/, ""); print; exit }' /tmp/Cargo.lock); \
-        if [ -z "$version" ]; then echo "$crate not found in Cargo.lock" >&2; exit 1; fi; \
-        echo "$crate@$version"; \
-    done > /tmp/tool-versions
+COPY Cargo.lock scripts/ci-tool-versions.sh /tmp/
+RUN sh /tmp/ci-tool-versions.sh /tmp/Cargo.lock > /tmp/tool-versions
 
 FROM rust:slim
 
