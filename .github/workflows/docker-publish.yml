@@ -4,9 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # rebuild the CI image when the Dockerfile changes
+    # rebuild the CI image when the Dockerfile changes, or when Cargo.lock
+    # changes (the image installs cargo-tarpaulin and cargo-deb at the
+    # versions locked there; unchanged versions reuse the cached layer)
     paths:
       - '.github/workflows/Dockerfile'
+      - 'Cargo.lock'
 
 # drop all default permissions; grant least privilege per job
 permissions: {}
