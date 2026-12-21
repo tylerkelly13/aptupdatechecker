@@ -1,15 +1,29 @@
 name: Checks
-description: Run checks on push and on pull requests to the main and release branches.
+description: >-
+  Build the CI container image if needed, then run checks in it on pull
+  requests to the main and release branches. On main, publish the image
+  as latest.
 
 on:
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild the CI image even if its content tag already exists
+        type: boolean
+        default: false
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - '**.adoc'
+      - '**/dependabot.yml'
   pull_request:
     types: [ opened, synchronize, reopened ]
     branches:
       - main
       - release/*
     paths-ignore:
-      - '**.dockerfile'
       - '**.md'
       - '**.adoc'
       - '**/dependabot.yml'
@@ -18,11 +32,98 @@ on:
 permissions: {}
 
 jobs:
+  CI_image:
+    name: CI image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      # Only the tag: GitHub drops a job output that contains a secret's
+      # value, and the image name contains the Docker Hub username.
+      tag: ${{ steps.result.outputs.tag }}
+    env:
+      IMAGE: tylerkelly/rust-aptupdatechecker-ci
+      # Pull requests from forks get no secrets, and Dependabot pull requests
+      # only get Dependabot secrets. Without credentials, use latest.
+      HAS_DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The tag changes only when the Dockerfile, the version script or the
+      # locked tool versions change. Runs before the Docker Hub login.
+      - name: Compute content tag
+        id: tag
+        run: |
+          hash=$({ cat .github/workflows/Dockerfile scripts/ci-tool-versions.sh
+                   sh scripts/ci-tool-versions.sh Cargo.lock; } | sha256sum | cut -c1-16)
+          echo "tag=tools-$hash" >> "$GITHUB_OUTPUT"
+      - name: Warn about missing Docker Hub credentials
+        if: env.HAS_DOCKERHUB_TOKEN != 'true'
+        run: echo "::warning::No Docker Hub credentials (fork pull request, or Dependabot secrets not set); checks run in $IMAGE:latest"
+      - name: Log in to Docker Hub
+        if: env.HAS_DOCKERHUB_TOKEN == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set up Docker Buildx
+        if: env.HAS_DOCKERHUB_TOKEN == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4
+      - name: Check for an existing image
+        id: exists
+        if: env.HAS_DOCKERHUB_TOKEN == 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          if [ "$REBUILD" != "true" ] && docker buildx imagetools inspect "$IMAGE:$TAG" >/dev/null 2>&1; then
+            echo "$IMAGE:$TAG exists; skipping the build"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build and push
+        if: env.HAS_DOCKERHUB_TOKEN == 'true' && steps.exists.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7
+        with:
+          context: .
+          file: .github/workflows/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:latest
+          cache-to: type=inline
+      - name: Publish as latest
+        if: >-
+          env.HAS_DOCKERHUB_TOKEN == 'true' && github.ref == 'refs/heads/main'
+          && github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          version=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          docker buildx imagetools create \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:aptupdatechecker-v$version" \
+            "$IMAGE:$TAG"
+      - name: Choose image tag for checks
+        id: result
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if [ "$HAS_DOCKERHUB_TOKEN" = "true" ]; then
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+          fi
+
   Build_and_check:
+    needs: CI_image
+    # pushes to main only publish the image; checks ran on the pull request
+    if: github.event_name != 'push'
     permissions:
       contents: read
       actions: write  # required by rust-build.yml for artifact upload
     uses: tylerkelly13/.github/.github/workflows/rust-run-checks.yml@57b7fbaf07c295fe93485f75bcf65449b070794b  # rust-run-checks-civ2
     with:
       coverage: true
-      container-image: tylerkelly/rust-aptupdatechecker-ci:latest
+      container-image: tylerkelly/rust-aptupdatechecker-ci:${{ needs.CI_image.outputs.tag }}

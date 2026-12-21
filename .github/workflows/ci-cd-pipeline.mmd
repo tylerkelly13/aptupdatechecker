@@ -1,6 +1,8 @@
 graph LR
-    subgraph checks["check.yml — PR / manual"]
-        A1["pull_request / workflow_dispatch"] --> A2["rust-run-checks.yml\n(coverage: true, container-image)"]
+    subgraph checks["check.yml — PR / push to main / manual"]
+        A1["pull_request / push main / workflow_dispatch"] --> A0["CI image\n(build tools-hash tag if missing)"]
+        A0 -->|"PR / manual: image tag"| A2["rust-run-checks.yml\n(coverage: true, container-image)"]
+        A0 -->|"main"| A3["tag image as latest"]
     end
 
     subgraph bump["bump.yml — workflow_dispatch"]
