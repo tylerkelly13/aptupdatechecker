@@ -38,7 +38,9 @@ jobs:
     permissions:
       contents: read
     outputs:
-      image: ${{ steps.result.outputs.image }}
+      # Only the tag: GitHub drops a job output that contains a secret's
+      # value, and the image name contains the Docker Hub username.
+      tag: ${{ steps.result.outputs.tag }}
     env:
       IMAGE: tylerkelly/rust-aptupdatechecker-ci
       # Pull requests from forks get no secrets, and Dependabot pull requests
@@ -103,15 +105,15 @@ jobs:
             --tag "$IMAGE:latest" \
             --tag "$IMAGE:aptupdatechecker-v$version" \
             "$IMAGE:$TAG"
-      - name: Choose image for checks
+      - name: Choose image tag for checks
         id: result
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           if [ "$HAS_DOCKERHUB_TOKEN" = "true" ]; then
-            echo "image=$IMAGE:$TAG" >> "$GITHUB_OUTPUT"
+            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           else
-            echo "image=$IMAGE:latest" >> "$GITHUB_OUTPUT"
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
           fi
 
   Build_and_check:
@@ -124,4 +126,4 @@ jobs:
     uses: tylerkelly13/.github/.github/workflows/rust-run-checks.yml@57b7fbaf07c295fe93485f75bcf65449b070794b  # rust-run-checks-civ2
     with:
       coverage: true
-      container-image: ${{ needs.CI_image.outputs.image }}
+      container-image: tylerkelly/rust-aptupdatechecker-ci:${{ needs.CI_image.outputs.tag }}
