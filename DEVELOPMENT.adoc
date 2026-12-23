@@ -107,7 +107,7 @@ Test the firmware check (runs as user):
 
 == CI Container Image
 
-The CI workflows run inside a Docker container (`tylerkelly/rust-aptupdatechecker-ci`) that includes all build dependencies pre-installed. The Dockerfile lives at `.github/workflows/Dockerfile`. It installs `cargo-tarpaulin` and `cargo-deb` at the versions locked in `Cargo.lock`, where they are dev-dependencies, so Dependabot updates to them also update the CI tools. `scripts/ci-tool-versions.sh` reads those versions.
+The CI workflows run inside a Docker container (`tylerkelly/rust-aptupdatechecker-ci`) that includes all build dependencies pre-installed. The Dockerfile lives at `.github/workflows/Dockerfile`. It installs `cargo-tarpaulin`, `cargo-deb`, `cargo-deny` and `cargo-machete` at the versions locked in `Cargo.lock`, where they are dev-dependencies, so Dependabot updates to them also update the CI tools. `scripts/ci-tool-versions.sh` reads those versions. Cargo warns that `cargo-machete` is missing a library target. The warning is harmless: Cargo still locks the version.
 
 The first job in `check.yml` manages the image:
 
@@ -163,6 +163,10 @@ graph LR
         B1["push tag v*"] --> B2["rust-run-checks.yml\n(container-image)"]
         B2 -->|"artifact-id"| B3["rust-gh-release.yml"]
     end
+
+    subgraph audit["audit.yml: weekly / manual"]
+        E1["schedule / workflow_dispatch"] --> E2["rust-audit.yml\n(fail-on-findings: true)"]
+    end
 ----
 ====
 
@@ -172,6 +176,9 @@ graph LR
 * **bump.yml** — Triggered manually from the Actions tab. Calls `rust-bump-version` to run CI, bump the version, and open a pull request.
 * **tag.yml** — Fires when GitHub merges a pull request whose head branch starts with `bump-v`. Calls `rust-tag-on-merge` to create and push the annotated tag, which then triggers `deploy.yml`.
 * **deploy.yml** — Triggers on `v*` tag pushes. Calls `rust-run-checks` first (using the same container image), then passes the build artifact to `rust-gh-release` to create a draft GitHub release.
+* **audit.yml**: Runs weekly and on manual dispatch. Calls the `rust-audit` reusable workflow with `fail-on-findings: true`, so a new security advisory fails the run and GitHub sends a notification.
+
+`rust-run-checks` also runs the dependency audit and the unused-dependency check, but findings there don't fail the run. `deny.toml` sets the license, source, and duplicate-version rules for the audit.
 
 == Debian Packaging
 

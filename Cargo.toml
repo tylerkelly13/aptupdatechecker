@@ -18,6 +18,8 @@ proptest = "1.6"
 tempfile = "3.24"
 cargo-tarpaulin = "0.38.1"
 cargo-deb = "3.6.3"
+cargo-deny = "0.22.3"
+cargo-machete = "0.10.1"
 libc = "0.2.186"
 
 [package.metadata.deb]
