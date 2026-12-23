@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libapt-pkg-dev \
     libdbus-1-dev \
     pkg-config \
+    git \
     curl \
     libssl-dev \
     zlib1g-dev \
