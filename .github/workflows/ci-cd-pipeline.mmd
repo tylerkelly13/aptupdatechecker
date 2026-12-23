@@ -19,3 +19,7 @@ graph LR
         B1["push tag v*"] --> B2["rust-run-checks.yml\n(container-image)"]
         B2 -->|"artifact-id"| B3["rust-gh-release.yml"]
     end
+
+    subgraph audit["audit.yml: weekly / manual"]
+        E1["schedule / workflow_dispatch"] --> E2["rust-audit.yml\n(fail-on-findings: true)"]
+    end
