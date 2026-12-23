@@ -20,7 +20,7 @@ Exit codes:
   0  Success
   1  Usage error or missing files
   2  Precondition failure (dirty tree, wrong branch, branch exists)
-  3  Internal failure (edit produced no change, cargo check failed)
+  3  Internal failure (edit produced no change, cargo update failed)
 EOF
 }
 
@@ -174,11 +174,11 @@ if [ "$(get_current_version)" != "$NEW_VERSION" ]; then
 fi
 echo "updated Cargo.toml to version $NEW_VERSION"
 
-# Regenerate Cargo.lock by running cargo check. Cargo writes Cargo.lock on
-# any build/check command when the local-package version differs from the
-# lockfile entry. Try --offline first to avoid network use.
-if ! cargo check --offline >/dev/null 2>&1; then
-  cargo check
+# Write the new version to Cargo.lock. cargo update doesn't compile anything, so
+# no dependency's build script runs while CI holds a token with write access.
+# Try --offline first to avoid network use.
+if ! cargo update --workspace --offline >/dev/null 2>&1; then
+  cargo update --workspace
 fi
 
 # Verify Cargo.lock contains the new version for the local crate.
