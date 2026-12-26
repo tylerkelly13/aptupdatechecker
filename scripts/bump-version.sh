@@ -76,8 +76,9 @@ fi
 
 # Precondition: must be on main.
 CURRENT_BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-if [ "$CURRENT_BRANCH" != "main" ]; then
-  echo "Error: current branch is '$CURRENT_BRANCH', expected 'main'" >&2
+if [ "$CURRENT_BRANCH" != "main" && "$CURRENT_BRANCH" != "release/"* ]; then
+  echo "Error: current branch is '$CURRENT_BRANCH', expected 'main' or
+  'release/*'" >&2
   exit 2
 fi
 
