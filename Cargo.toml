@@ -15,11 +15,16 @@ rust-apt = "0.12.0"
 [dev-dependencies]
 proptest = "1.6"
 tempfile = "3.24"
+libc = "0.2.186"
+
+# Command-line tools that `just` and CI run. No code uses them, so `cfg(false)` stops Cargo
+# from building them and warning that they are unused. Cargo.lock still pins their versions
+# for scripts/ci-tool-versions.sh.
+[target.'cfg(false)'.dev-dependencies]
 cargo-tarpaulin = "0.38.1"
 cargo-deb = "3.6.3"
 cargo-deny = "0.22.3"
 cargo-machete = "0.10.1"
-libc = "0.2.186"
 
 [package.metadata.deb]
 maintainer = "Tyler Kelly <tyler.kelly@outlook.com>"
