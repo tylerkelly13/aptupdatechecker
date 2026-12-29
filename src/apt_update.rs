@@ -215,6 +215,7 @@ fn update_apt_cache(send_notifications: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
     use std::io::Write;
     use tempfile::TempDir;
 
@@ -379,6 +380,40 @@ mod tests {
         for count in [1, 2, 10, 50, 100] {
             let msg = format_update_message(count);
             assert!(msg.contains(&count.to_string()));
+        }
+    }
+
+    // Property-based tests
+
+    const MAX_LIMIT_HOURS: u64 = 720;
+    /// Keeps fresh files clear of the limit, so a slow test run cannot make them stale.
+    const FRESH_MARGIN_SECS: u64 = 60;
+
+    /// Creates a cache file last modified `age_secs` ago and checks its freshness.
+    fn is_fresh_at_age(age_secs: u64, max_age_hours: u64) -> bool {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("cache.bin");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(age_secs))
+            .unwrap();
+        is_cache_fresh(path.to_str().unwrap(), max_age_hours)
+    }
+
+    proptest! {
+        #[test]
+        fn is_cache_fresh_accepts_files_younger_than_limit(
+            (hours, age_secs) in (1..=MAX_LIMIT_HOURS)
+                .prop_flat_map(|hours| (Just(hours), 0..=hours * 3600 - FRESH_MARGIN_SECS)),
+        ) {
+            prop_assert!(is_fresh_at_age(age_secs, hours));
+        }
+
+        #[test]
+        fn is_cache_fresh_rejects_files_at_or_past_limit(
+            hours in 1..=MAX_LIMIT_HOURS,
+            extra_secs in 0..=30 * 24 * 3600_u64,
+        ) {
+            prop_assert!(!is_fresh_at_age(hours * 3600 + extra_secs, hours));
         }
     }
 }
