@@ -126,6 +126,7 @@ fn check_for_fw_updates() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
 
     #[test]
     fn test_count_firmware_updates_none() {
@@ -260,5 +261,54 @@ mod tests {
         // The pattern should match the same format used in real fwupdmgr output
         let sample_output = "'Device ID: 12a3b4c5'";
         assert_eq!(count_firmware_updates(sample_output), 1);
+    }
+
+    // Property-based tests
+
+    /// Generates one line of output and whether it counts as an update.
+    ///
+    /// Each malformed line has a single defect. A line with two defects can join
+    /// with the next line to form a valid match, because `\s` matches newlines.
+    fn output_line() -> impl Strategy<Value = (String, bool)> {
+        prop_oneof![
+            "'Device ID: {1,4}[A-Za-z0-9_]{1,40}'".prop_map(|line| (line, true)),
+            "Device ID: {1,4}[A-Za-z0-9_]{1,40}'".prop_map(|line| (line, false)),
+            "'Device ID: {1,4}[A-Za-z0-9_]{1,40}".prop_map(|line| (line, false)),
+            "'Device ID: {1,4}'".prop_map(|line| (line, false)),
+            "[^'\n]*".prop_map(|line| (line, false)),
+        ]
+    }
+
+    /// Generates pieces of device ID lines that join into near-valid output.
+    fn output_fragment() -> impl Strategy<Value = String> {
+        prop_oneof![
+            Just("'Device ID:".to_string()),
+            Just("Device ID:".to_string()),
+            Just("'".to_string()),
+            "[ \t\n]{1,3}",
+            "[ \t\n]{1,3}[A-Za-z0-9_]{1,8}'",
+            "[A-Za-z0-9_]{1,8}",
+            any::<String>(),
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn count_firmware_updates_matches_number_of_valid_lines(
+            lines in prop::collection::vec(output_line(), 0..=30),
+        ) {
+            let expected = lines.iter().filter(|(_, is_update)| *is_update).count();
+            let text: Vec<&str> = lines.iter().map(|(line, _)| line.as_str()).collect();
+            prop_assert_eq!(count_firmware_updates(&text.join("\n")), expected);
+        }
+
+        #[test]
+        fn count_firmware_updates_never_exceeds_device_id_prefixes(
+            fragments in prop::collection::vec(output_fragment(), 0..=8),
+        ) {
+            let output = fragments.concat();
+            let prefixes = output.matches("'Device ID:").count();
+            prop_assert!(count_firmware_updates(&output) <= prefixes);
+        }
     }
 }
