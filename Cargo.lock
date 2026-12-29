@@ -96,7 +96,6 @@ dependencies = [
  "cargo-deny",
  "cargo-machete",
  "cargo-tarpaulin",
- "filetime",
  "libc",
  "notify-rust",
  "proptest",
