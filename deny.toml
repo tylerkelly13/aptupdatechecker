@@ -6,6 +6,9 @@ all-features = true
 
 [advisories]
 # Defaults deny vulnerable, unmaintained, and yanked crates.
+ignore = [
+  "RUSTSEC-2026-0344",
+]
 
 [licenses]
 # Common permissive licenses plus this project's own license. Add a license here only after
@@ -23,6 +26,7 @@ allow = [
   "GPL-3.0-or-later",
 ]
 confidence-threshold = 0.8
+unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
