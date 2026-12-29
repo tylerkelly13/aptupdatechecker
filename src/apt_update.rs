@@ -238,10 +238,8 @@ mod tests {
         let mut file = std::fs::File::create(&path).unwrap();
         file.write_all(b"data").unwrap();
         // Set mtime to 10 hours ago
-        let old_time = filetime::FileTime::from_system_time(
-            SystemTime::now() - Duration::from_secs(10 * 3600),
-        );
-        filetime::set_file_mtime(&path, old_time).unwrap();
+        let old_time = SystemTime::now() - Duration::from_secs(10 * 3600);
+        std::fs::set_times(&path, std::fs::FileTimes::new().set_modified(old_time)).unwrap();
         assert!(!is_cache_fresh(path.to_str().unwrap(), 8));
     }
 
@@ -262,9 +260,8 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let path = dir.path().join("cache.bin");
         std::fs::File::create(&path).unwrap();
-        let future_time =
-            filetime::FileTime::from_system_time(SystemTime::now() + Duration::from_secs(3600));
-        filetime::set_file_mtime(&path, future_time).unwrap();
+        let future_time = SystemTime::now() + Duration::from_secs(3600);
+        std::fs::set_times(&path, std::fs::FileTimes::new().set_modified(future_time)).unwrap();
         assert!(is_cache_fresh(path.to_str().unwrap(), 1));
     }
 

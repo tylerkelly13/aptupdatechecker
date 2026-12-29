@@ -61,3 +61,5 @@ deb:
 bump TYPE:
     ./scripts/bump-version.sh {{TYPE}}
 
+audit:
+    cargo deny check
